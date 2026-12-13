@@ -115,8 +115,11 @@ Selecting only IDs without matching tests produces an empty selection.
 Strict mode still evaluates every declared specification. Selecting one ID keeps
 other specifications in the report and the coverage calculation. Excluded tests
 remain `DESELECTED`, and tests shared with other specifications keep all their links.
-With selection active, terminal reports and the JSON `scope` field show selected
-IDs, collection paths, `-k`, `-m` and whether the run only discovers tests.
+
+When you use `--xspec-select`, `-k` or `-m`, the terminal report and the JSON `scope`
+field show the selected IDs, collection paths, filter expressions and whether the run
+only discovers tests. With `-k` or `-m` alone, `selected_requirements` is `[]`.
+Without these filters, reports omit `scope` even if you run only one file or directory.
 
 ### Discover tests without running them
 

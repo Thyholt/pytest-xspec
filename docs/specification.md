@@ -278,7 +278,7 @@ The `interrupted` key is absent from ordinary completed runs.
 
 ### Selection scope
 
-When requirement selection is active, JSON adds one top-level `scope` object:
+When `--xspec-select`, `-k` or `-m` filters the run, JSON includes a top-level `scope` object:
 
 ```json
 {
@@ -290,11 +290,15 @@ When requirement selection is active, JSON adds one top-level `scope` object:
 }
 ```
 
-Selected IDs retain first-occurrence order with duplicates removed. Collection paths are
+Selected IDs retain first-occurrence order with duplicates removed. With native filters
+alone, `selected_requirements` is an empty array. Collection paths are
 pytest's effective collection arguments, including explicit node IDs, in their original
 order. With no explicit paths, pytest uses configured `testpaths`, or `["."]` when none
 are configured. Absent `-k` and `-m` expressions are empty strings, and `collect_only`
-is a boolean. Without requirement selection, the `scope` key is absent.
+is a boolean.
+
+Without any of these filters, the report omits `scope`, even when collection paths or
+`--collect-only` are supplied. An absent `scope` does not prove that the full suite ran.
 
 ## Terminal feedback
 
@@ -308,7 +312,7 @@ and red otherwise, both in report and strict mode. This includes successful zero
 verification and successful requirement verification with failing unmarked tests.
 Pytest's color settings apply, including `--color=no`.
 
-When requirement selection is active, terminal feedback adds the same scope as JSON:
+Terminal feedback reports the same scope as JSON whenever `scope` is present:
 
 ```text
 Selected requirements: ["REQ-002", "REQ-001"]
@@ -319,7 +323,7 @@ Discovery only: no
 ```
 
 Arrays use JSON notation to preserve opaque IDs. Empty filter expressions display `(none)`,
-and discovery displays `yes` or `no`. Without requirement selection, scope lines are absent.
+and discovery displays `yes` or `no`. When JSON omits `scope`, the terminal omits these lines.
 Counts and coverage always describe the entire declared inventory.
 
 ## Executable acceptance criteria

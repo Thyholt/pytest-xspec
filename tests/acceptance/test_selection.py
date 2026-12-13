@@ -11,17 +11,39 @@ from tests.acceptance.scenarios.selection import (
 from tests.acceptance.types import ReadReport, UserProject
 
 
-@pytest.mark.parametrize("selection", [("-k", "selected"), ("-m", "chosen")])
+@pytest.mark.parametrize(
+    ("selection", "keyword", "marker"),
+    [(("-k", "selected"), "selected", ""), (("-m", "chosen"), "", "chosen")],
+    ids=["keyword", "marker"],
+)
 def test_selection_keeps_deselected_requirement_tests_in_the_report(
-    user_project: UserProject, read_report: ReadReport, selection: tuple[str, str]
+    user_project: UserProject,
+    read_report: ReadReport,
+    selection: tuple[str, str],
+    keyword: str,
+    marker: str,
 ) -> None:
     project = user_project(["REQ-001", "REQ-002"], deselected_tests)
     project.makefile(".ini", pytest="[pytest]\nmarkers = chosen: selected test\n")
 
-    project.runpytest_subprocess("--xspec-json=report.json", *selection)
+    result = project.runpytest_subprocess("--xspec-strict", "--xspec-json=report.json", *selection)
 
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.assert_outcomes(passed=1, deselected=2)
+    assert f"Keyword filter: {keyword or '(none)'}" in result.stdout.lines
+    assert f"Marker filter: {marker or '(none)'}" in result.stdout.lines
     report = read_report(project)
-    assert report["requirements"]["REQ-001"]["status"] == "PASSED"
+    assert report.get("scope") == {
+        "selected_requirements": [],
+        "collection_paths": ["."],
+        "keyword_expression": keyword,
+        "marker_expression": marker,
+        "collect_only": False,
+    }
+    assert report["summary"]["coverage"] == 50.0
+    assert expected(report["requirements"]["REQ-001"]).to_have(
+        status="PASSED", tests=[("test_behavior.py::test_selected", "PASSED")]
+    )
     assert expected(report["requirements"]["REQ-002"]).to_have(
         status="DESELECTED",
         tests=[("test_excluded.py::test_other", "DESELECTED")],

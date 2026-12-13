@@ -1,5 +1,7 @@
 """Select and discover exact requirement associations within pytest's collection scope."""
 
+import json
+
 import pytest
 
 from tests.acceptance.expectations import expected
@@ -75,10 +77,14 @@ def test_without_requirement_selection_discovery_is_silent_and_execution_runs_al
     )
     project.makefile(".ini", pytest="[pytest]\nmarkers = chosen: selected test\n")
 
-    discovered = project.runpytest_subprocess("--collect-only", "-q", "-s")
+    discovered = project.runpytest_subprocess(
+        "test_behavior.py", "--collect-only", "-q", "-s", "--xspec-json=report.json"
+    )
+    discovery_report = read_report(project)
     result = project.runpytest_subprocess("--xspec-strict", "--xspec-json=report.json", "-s")
 
     assert discovered.ret == pytest.ExitCode.OK
+    assert "scope" not in discovery_report
     assert "FIXTURE EXECUTED:" not in discovered.stdout.str()
     assert "TEST BODY EXECUTED:" not in discovered.stdout.str()
     assert result.ret == pytest.ExitCode.OK
@@ -122,18 +128,19 @@ def test_without_requirement_selection_discovery_is_silent_and_execution_runs_al
 
 
 @pytest.mark.parametrize("discovery", [False, True], ids=["execution", "discovery"])
+@pytest.mark.parametrize("select_ids", [False, True], ids=["native", "with-requirements"])
 def test_terminal_and_json_describe_the_same_selection_scope(
-    user_project: UserProject, read_report: ReadReport, discovery: bool
+    user_project: UserProject, read_report: ReadReport, discovery: bool, select_ids: bool
 ) -> None:
     project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
     options = ("--collect-only",) if discovery else ()
     outcome = "SKIPPED" if discovery else "PASSED"
+    selected = ["REQ-002", "REQ-001"] if select_ids else []
+    selection = ("--xspec-select=REQ-002", "--xspec-select=REQ-001", "--xspec-select=REQ-002")
 
     result = project.runpytest_subprocess(
         "test_behavior.py",
-        "--xspec-select=REQ-002",
-        "--xspec-select=REQ-001",
-        "--xspec-select=REQ-002",
+        *(selection if select_ids else ()),
         "-k",
         "shared",
         "-m",
@@ -165,7 +172,7 @@ def test_terminal_and_json_describe_the_same_selection_scope(
             "collection_errors": 0,
         },
         "scope": {
-            "selected_requirements": ["REQ-002", "REQ-001"],
+            "selected_requirements": selected,
             "collection_paths": ["test_behavior.py"],
             "keyword_expression": "shared",
             "marker_expression": "xspec",
@@ -173,7 +180,7 @@ def test_terminal_and_json_describe_the_same_selection_scope(
         },
     }
     for line in (
-        'Selected requirements: ["REQ-002", "REQ-001"]',
+        f"Selected requirements: {json.dumps(selected)}",
         'Collection paths: ["test_behavior.py"]',
         "Keyword filter: shared",
         "Marker filter: xspec",
