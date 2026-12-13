@@ -12,19 +12,19 @@ from tests.acceptance.types import ReadReport, UserProject
 
 
 @pytest.mark.parametrize(
-    ("selection", "keyword", "marker"),
-    [(("-k", "selected"), "selected", ""), (("-m", "chosen"), "", "chosen")],
+    ("keyword", "marker"),
+    [("selected", ""), ("", "chosen")],
     ids=["keyword", "marker"],
 )
 def test_selection_keeps_deselected_requirement_tests_in_the_report(
     user_project: UserProject,
     read_report: ReadReport,
-    selection: tuple[str, str],
     keyword: str,
     marker: str,
 ) -> None:
     project = user_project(["REQ-001", "REQ-002"], deselected_tests)
     project.makefile(".ini", pytest="[pytest]\nmarkers = chosen: selected test\n")
+    selection = ("-k", keyword) if keyword else ("-m", marker)
 
     result = project.runpytest_subprocess("--xspec-strict", "--xspec-json=report.json", *selection)
 

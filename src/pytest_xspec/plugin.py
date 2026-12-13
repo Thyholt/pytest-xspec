@@ -60,7 +60,7 @@ class RequirementPlugin:
         keyword = config.getoption("keyword")
         marker = config.getoption("markexpr")
         self.scope: SelectionScope | None = None
-        if self.selected_requirements or keyword or marker:
+        if any((self.selected_requirements, keyword, marker)):
             self.scope = {
                 "selected_requirements": self.selected_requirements,
                 "collection_paths": (
