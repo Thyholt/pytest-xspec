@@ -355,12 +355,17 @@ underlying issue goes away (model upgrades, refactors, process changes).
   acceptance tests and their scenario files.
 - Structure tests as Arrange, Act, Assert blocks separated by blank lines;
   keep execution out of assertions and omit AAA comments.
+- Keep test bodies free of `if` statements, conditional expressions and boolean logic
+  (`and`, `or`, `not`) that computes inputs or expected outcomes. Put concrete values in
+  `pytest.param` rows or use separate tests.
 - Put scheduler-specific worker counts and expected pass counts in `pytest.param` rows.
 - Use parallel names for related validation tests, distinguishing file structure from
   requirement inventory contents rather than mixing file-format and domain terms.
 - A rejected acceptance input must produce a domain diagnostic; an unrecognized
   CLI option is not evidence that marker or inventory validation works.
 - Check aggregation in both test collection orders to catch first-result shortcuts.
+  When explaining coverage, account for every test associated with each requirement,
+  including shared and deselected tests.
 - Observe scenario execution through stdout, and pair every no-execution check with a positive
   execution check so missing instrumentation cannot make the test pass.
 - Keep acceptance expectations local and example behavior in named, lintable Python
@@ -396,6 +401,7 @@ underlying issue goes away (model upgrades, refactors, process changes).
 - For stale badges, verify both the source image and GitHub's proxied image
   before claiming the issue is fixed.
 - Use existing Git refs in draft release links, and verify them before requesting review.
+- For diagram viewers, provide the startup command and let the user start the server.
 
 ---
 
