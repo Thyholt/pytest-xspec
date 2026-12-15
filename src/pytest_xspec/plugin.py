@@ -57,8 +57,10 @@ class RequirementPlugin:
             if identifier not in self.requirements:
                 raise pytest.UsageError(f"Unknown selected xspec requirement ID {identifier!r}")
 
+        keyword = config.getoption("keyword")
+        marker = config.getoption("markexpr")
         self.scope: SelectionScope | None = None
-        if self.selected_requirements:
+        if any((self.selected_requirements, keyword, marker)):
             self.scope = {
                 "selected_requirements": self.selected_requirements,
                 "collection_paths": (
@@ -66,8 +68,8 @@ class RequirementPlugin:
                     if config.args_source is pytest.Config.ArgsSource.INVOCATION_DIR
                     else list(config.args)
                 ),
-                "keyword_expression": config.getoption("keyword"),
-                "marker_expression": config.getoption("markexpr"),
+                "keyword_expression": keyword,
+                "marker_expression": marker,
                 "collect_only": config.getoption("collectonly"),
             }
 

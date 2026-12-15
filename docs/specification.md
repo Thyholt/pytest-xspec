@@ -278,7 +278,7 @@ The `interrupted` key is absent from ordinary completed runs.
 
 ### Selection scope
 
-When requirement selection is active, JSON adds one top-level `scope` object:
+When `--xspec-select`, `-k` or `-m` filters the run, JSON includes a top-level `scope` object:
 
 ```json
 {
@@ -290,11 +290,18 @@ When requirement selection is active, JSON adds one top-level `scope` object:
 }
 ```
 
-Selected IDs retain first-occurrence order with duplicates removed. Collection paths are
+Selected IDs retain first-occurrence order with duplicates removed. With native filters
+alone, `selected_requirements` is an empty array. Collection paths are
 pytest's effective collection arguments, including explicit node IDs, in their original
 order. With no explicit paths, pytest uses configured `testpaths`, or `["."]` when none
 are configured. Absent `-k` and `-m` expressions are empty strings, and `collect_only`
-is a boolean. Without requirement selection, the `scope` key is absent.
+is a boolean.
+
+The scope records the effective `-k` and `-m` expressions, including those supplied
+through pytest's `addopts`. It remains present when no tests match the filters.
+
+Without any of these filters, the report omits `scope`, even when collection paths or
+`--collect-only` are supplied. An absent `scope` does not prove that the full suite ran.
 
 ## Terminal feedback
 
@@ -308,7 +315,7 @@ and red otherwise, both in report and strict mode. This includes successful zero
 verification and successful requirement verification with failing unmarked tests.
 Pytest's color settings apply, including `--color=no`.
 
-When requirement selection is active, terminal feedback adds the same scope as JSON:
+Terminal feedback reports the same scope as JSON whenever `scope` is present:
 
 ```text
 Selected requirements: ["REQ-002", "REQ-001"]
@@ -319,7 +326,7 @@ Discovery only: no
 ```
 
 Arrays use JSON notation to preserve opaque IDs. Empty filter expressions display `(none)`,
-and discovery displays `yes` or `no`. Without requirement selection, scope lines are absent.
+and discovery displays `yes` or `no`. When JSON omits `scope`, the terminal omits these lines.
 Counts and coverage always describe the entire declared inventory.
 
 ## Executable acceptance criteria
@@ -333,8 +340,10 @@ Contributor commands are maintained in [CONTRIBUTING.md](../CONTRIBUTING.md#chec
 | [Specification documents](../tests/acceptance/test_specification_document.py) | Fallback selection, document validation, zero requirements and ID-only output. |
 | [Requirement associations](../tests/acceptance/test_requirements.py) | Opaque IDs, shared and inherited markers, parameterized cases, deduplication and marker validation. |
 | [Statuses](../tests/acceptance/test_statuses.py) | Execution outcomes, phase errors, XFAIL behavior, unexecuted tests and aggregation precedence. |
-| [Native selection](../tests/acceptance/test_selection.py) | Deselected identities, missing requirements and collection boundaries. |
-| [Requirement selection and discovery](../tests/acceptance/test_requirement_selection.py) | Exact selection, native filters, shared results, scope and full-inventory verification. |
+| [Native selection](../tests/acceptance/test_selection_by_native_filters.py) | Deselected identities, missing requirements and collection boundaries. |
+| [Requirement selection and discovery](../tests/acceptance/test_selection_by_xspec_filters.py) | Exact IDs, native filters, shared results and discovery. |
+| [Selection reporting](../tests/acceptance/test_selection_reporting.py) | JSON and terminal scope, coverage and missing requirements. |
+| [Selection verification](../tests/acceptance/test_selection_verification.py) | Full-inventory coverage and strict mode after filtering. |
 | [CLI](../tests/acceptance/test_cli.py) | Plain pytest, strict enforcement, unmarked outcomes and collection errors. |
 | [Reporting](../tests/acceptance/test_reporting.py) | Terminal feedback, JSON records, requirement coverage and verdicts. |
 | [Parallel execution](../tests/acceptance/test_parallel.py) | Real load and worksteal workers, exact identities, outcome precedence, filtering, early stops, crashes and controller-only reporting. |
