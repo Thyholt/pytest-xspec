@@ -297,6 +297,9 @@ order. With no explicit paths, pytest uses configured `testpaths`, or `["."]` wh
 are configured. Absent `-k` and `-m` expressions are empty strings, and `collect_only`
 is a boolean.
 
+The scope records the effective `-k` and `-m` expressions, including those supplied
+through pytest's `addopts`. It remains present when no tests match the filters.
+
 Without any of these filters, the report omits `scope`, even when collection paths or
 `--collect-only` are supplied. An absent `scope` does not prove that the full suite ran.
 
@@ -337,8 +340,10 @@ Contributor commands are maintained in [CONTRIBUTING.md](../CONTRIBUTING.md#chec
 | [Specification documents](../tests/acceptance/test_specification_document.py) | Fallback selection, document validation, zero requirements and ID-only output. |
 | [Requirement associations](../tests/acceptance/test_requirements.py) | Opaque IDs, shared and inherited markers, parameterized cases, deduplication and marker validation. |
 | [Statuses](../tests/acceptance/test_statuses.py) | Execution outcomes, phase errors, XFAIL behavior, unexecuted tests and aggregation precedence. |
-| [Native selection](../tests/acceptance/test_selection.py) | Deselected identities, missing requirements and collection boundaries. |
-| [Requirement selection and discovery](../tests/acceptance/test_requirement_selection.py) | Exact selection, native filters, shared results, scope and full-inventory verification. |
+| [Native selection](../tests/acceptance/test_selection_by_native_filters.py) | Deselected identities, missing requirements and collection boundaries. |
+| [Requirement selection and discovery](../tests/acceptance/test_selection_by_xspec_filters.py) | Exact IDs, native filters, shared results and discovery. |
+| [Selection reporting](../tests/acceptance/test_selection_reporting.py) | JSON and terminal scope, coverage and missing requirements. |
+| [Selection verification](../tests/acceptance/test_selection_verification.py) | Full-inventory coverage and strict mode after filtering. |
 | [CLI](../tests/acceptance/test_cli.py) | Plain pytest, strict enforcement, unmarked outcomes and collection errors. |
 | [Reporting](../tests/acceptance/test_reporting.py) | Terminal feedback, JSON records, requirement coverage and verdicts. |
 | [Parallel execution](../tests/acceptance/test_parallel.py) | Real load and worksteal workers, exact identities, outcome precedence, filtering, early stops, crashes and controller-only reporting. |

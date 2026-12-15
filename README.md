@@ -119,6 +119,8 @@ remain `DESELECTED`, and tests shared with other specifications keep all their l
 When you use `--xspec-select`, `-k` or `-m`, the terminal report and the JSON `scope`
 field show the selected IDs, collection paths, filter expressions and whether the run
 only discovers tests. With `-k` or `-m` alone, `selected_requirements` is `[]`.
+Both reports show filters set through pytest's `addopts`, even if you omit them
+from the command line. You can still see the filters when no tests match.
 Without these filters, reports omit `scope` even if you run only one file or directory.
 
 ### Discover tests without running them
