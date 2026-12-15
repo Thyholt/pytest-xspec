@@ -1,6 +1,7 @@
 """JSON and terminal reports describe selection scope and requirement coverage."""
 
 from types import ModuleType
+from typing import NamedTuple
 
 import pytest
 
@@ -56,45 +57,11 @@ def test_terminal_omits_scope_without_filters(
     )
 
 
-def test_json_scope_shows_requirement_selection_without_pytest_filters(
-    user_project: UserProject, read_report: ReadReport
-) -> None:
-    project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
-
-    project.runpytest_subprocess("--xspec-select=REQ-001", "--xspec-json=report.json")
-    report = read_report(project)
-
-    assert report.get("scope") == {
-        "selected_requirements": ["REQ-001"],
-        "collection_paths": ["."],
-        "keyword_expression": "",
-        "marker_expression": "",
-        "collect_only": False,
-    }
-
-
-@pytest.mark.parametrize(
-    ("filters", "keyword", "marker"),
-    [
-        pytest.param(("-k", "shared"), "shared", "", id="keyword"),
-        pytest.param(("-m", "xspec"), "", "xspec", id="marker"),
-        pytest.param(("-k", "shared", "-m", "xspec"), "shared", "xspec", id="both"),
-    ],
-)
-def test_json_scope_shows_pytest_filters_without_requirement_selection(
-    user_project: UserProject,
-    read_report: ReadReport,
-    filters: tuple[str, ...],
-    keyword: str,
-    marker: str,
-) -> None:
-    project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
-
-    project.runpytest_subprocess(*filters, "--xspec-json=report.json")
-    report = read_report(project)
-
-    assert report.get("scope") == {
-        "selected_requirements": [],
+def expected_scope(
+    *, requirement_ids: list[str], keyword: str = "", marker: str = ""
+) -> dict[str, object]:
+    return {
+        "selected_requirements": requirement_ids,
         "collection_paths": ["."],
         "keyword_expression": keyword,
         "marker_expression": marker,
@@ -103,36 +70,77 @@ def test_json_scope_shows_pytest_filters_without_requirement_selection(
 
 
 @pytest.mark.parametrize(
-    ("selection", "selected_ids"),
+    ("filters", "scope"),
     [
-        pytest.param((), [], id="pytest-filters"),
         pytest.param(
-            ("--xspec-select=REQ-002", "--xspec-select=REQ-001", "--xspec-select=REQ-002"),
-            ["REQ-002", "REQ-001"],
+            ("--xspec-select=REQ-001",),
+            expected_scope(requirement_ids=["REQ-001"]),
+            id="requirement",
+        ),
+        pytest.param(
+            ("-k", "shared"), expected_scope(requirement_ids=[], keyword="shared"), id="keyword"
+        ),
+        pytest.param(
+            ("-m", "xspec"), expected_scope(requirement_ids=[], marker="xspec"), id="marker"
+        ),
+        pytest.param(
+            ("-k", "shared", "-m", "xspec"),
+            expected_scope(requirement_ids=[], keyword="shared", marker="xspec"),
+            id="both",
+        ),
+    ],
+)
+def test_json_scope_shows_selected_requirements_and_pytest_filters(
+    user_project: UserProject,
+    read_report: ReadReport,
+    filters: tuple[str, ...],
+    scope: dict[str, object],
+) -> None:
+    project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
+
+    project.runpytest_subprocess(*filters, "--xspec-json=report.json")
+    report = read_report(project)
+
+    assert report.get("scope") == scope
+
+
+class RequirementSelectionCase(NamedTuple):
+    options: tuple[str, ...]
+    selected_ids: list[str]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(RequirementSelectionCase((), selected_ids=[]), id="pytest-filters"),
+        pytest.param(
+            RequirementSelectionCase(
+                ("--xspec-select=REQ-002", "--xspec-select=REQ-001", "--xspec-select=REQ-002"),
+                selected_ids=["REQ-002", "REQ-001"],
+            ),
             id="with-requirements",
         ),
     ],
 )
 @pytest.mark.parametrize(
-    ("options", "collect_only"),
+    "run_mode",
     [
-        pytest.param((), False, id="execution"),
-        pytest.param(("--collect-only",), True, id="discovery"),
+        pytest.param(((), False), id="execution"),
+        pytest.param((("--collect-only",), True), id="discovery"),
     ],
 )
 def test_json_scope_shows_paths_filters_and_collect_only_without_duplicate_requirement_ids(
     user_project: UserProject,
     read_report: ReadReport,
-    selection: tuple[str, ...],
-    selected_ids: list[str],
-    options: tuple[str, ...],
-    collect_only: bool,
+    case: RequirementSelectionCase,
+    run_mode: tuple[tuple[str, ...], bool],
 ) -> None:
+    options, collect_only = run_mode
     project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
 
     project.runpytest_subprocess(
         "test_behavior.py",
-        *selection,
+        *case.options,
         "-k",
         "shared",
         "-m",
@@ -143,7 +151,7 @@ def test_json_scope_shows_paths_filters_and_collect_only_without_duplicate_requi
     report = read_report(project)
 
     assert report.get("scope") == {
-        "selected_requirements": selected_ids,
+        "selected_requirements": case.selected_ids,
         "collection_paths": ["test_behavior.py"],
         "keyword_expression": "shared",
         "marker_expression": "xspec",
@@ -205,19 +213,19 @@ def test_json_scope_shows_paths_filters_and_collect_only_without_duplicate_requi
     ],
 )
 @pytest.mark.parametrize(
-    ("options", "discovery_line"),
+    "run_mode",
     [
-        pytest.param((), "Discovery only: no", id="execution"),
-        pytest.param(("--collect-only",), "Discovery only: yes", id="discovery"),
+        pytest.param(((), "Discovery only: no"), id="execution"),
+        pytest.param((("--collect-only",), "Discovery only: yes"), id="discovery"),
     ],
 )
 def test_terminal_report_shows_selected_requirements_paths_filters_and_collect_only(
     user_project: UserProject,
     filters: tuple[str, ...],
     scope_lines: tuple[str, ...],
-    options: tuple[str, ...],
-    discovery_line: str,
+    run_mode: tuple[tuple[str, ...], str],
 ) -> None:
+    options, discovery_line = run_mode
     project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
     expected_block = "\n".join((*scope_lines, discovery_line))
 
@@ -230,31 +238,39 @@ def test_terminal_report_shows_selected_requirements_paths_filters_and_collect_o
 
 
 @pytest.mark.parametrize(
-    ("scenario", "keyword_expression", "marker_expression"),
+    ("scenario", "scope"),
     [
-        pytest.param(keyword_addopts, "shared", "", id="keyword"),
-        pytest.param(marker_addopts, "", "xspec", id="marker"),
+        pytest.param(
+            keyword_addopts, expected_scope(requirement_ids=[], keyword="shared"), id="keyword"
+        ),
+        pytest.param(
+            marker_addopts, expected_scope(requirement_ids=[], marker="xspec"), id="marker"
+        ),
     ],
 )
 def test_json_scope_includes_filters_from_addopts(
     file_project: FileProject,
     read_report: ReadReport,
     scenario: ModuleType,
-    keyword_expression: str,
-    marker_expression: str,
+    scope: dict[str, object],
 ) -> None:
     project = file_project(scenario)
 
     project.runpytest_subprocess("--xspec-json=report.json")
     report = read_report(project)
 
-    assert report.get("scope") == {
-        "selected_requirements": [],
-        "collection_paths": ["."],
-        "keyword_expression": keyword_expression,
-        "marker_expression": marker_expression,
-        "collect_only": False,
-    }
+    assert report.get("scope") == scope
+
+
+def expected_terminal_scope(filter_lines: tuple[str, str]) -> str:
+    return "\n".join(
+        (
+            "Selected requirements: []",
+            'Collection paths: ["."]',
+            *filter_lines,
+            "Discovery only: no",
+        )
+    )
 
 
 @pytest.mark.parametrize(
@@ -272,14 +288,7 @@ def test_terminal_scope_includes_filters_from_addopts(
     file_project: FileProject, scenario: ModuleType, filter_lines: tuple[str, str]
 ) -> None:
     project = file_project(scenario)
-    expected_block = "\n".join(
-        (
-            "Selected requirements: []",
-            'Collection paths: ["."]',
-            *filter_lines,
-            "Discovery only: no",
-        )
-    )
+    expected_block = expected_terminal_scope(filter_lines)
 
     result = project.runpytest_subprocess("--xspec-report", "--color=no")
 
@@ -308,18 +317,21 @@ def test_json_scope_uses_configured_testpaths_when_no_path_is_given(
 
 
 @pytest.mark.parametrize(
-    ("filters", "keyword", "marker"),
+    ("filters", "scope"),
     [
-        pytest.param(("-k", "absent"), "absent", "", id="keyword"),
-        pytest.param(("-m", "not xspec"), "", "not xspec", id="marker"),
+        pytest.param(
+            ("-k", "absent"), expected_scope(requirement_ids=[], keyword="absent"), id="keyword"
+        ),
+        pytest.param(
+            ("-m", "not xspec"), expected_scope(requirement_ids=[], marker="not xspec"), id="marker"
+        ),
     ],
 )
 def test_json_scope_is_retained_when_no_tests_match(
     user_project: UserProject,
     read_report: ReadReport,
     filters: tuple[str, ...],
-    keyword: str,
-    marker: str,
+    scope: dict[str, object],
 ) -> None:
     project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
 
@@ -327,13 +339,7 @@ def test_json_scope_is_retained_when_no_tests_match(
     report = read_report(project)
 
     assert result.ret == pytest.ExitCode.NO_TESTS_COLLECTED
-    assert report.get("scope") == {
-        "selected_requirements": [],
-        "collection_paths": ["."],
-        "keyword_expression": keyword,
-        "marker_expression": marker,
-        "collect_only": False,
-    }
+    assert report.get("scope") == scope
 
 
 @pytest.mark.parametrize(
@@ -355,14 +361,7 @@ def test_terminal_scope_is_retained_when_no_tests_match(
     user_project: UserProject, filters: tuple[str, ...], filter_lines: tuple[str, str]
 ) -> None:
     project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
-    expected_block = "\n".join(
-        (
-            "Selected requirements: []",
-            'Collection paths: ["."]',
-            *filter_lines,
-            "Discovery only: no",
-        )
-    )
+    expected_block = expected_terminal_scope(filter_lines)
 
     result = project.runpytest_subprocess(*filters, "--xspec-report", "--color=no")
 

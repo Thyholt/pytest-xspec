@@ -1,5 +1,7 @@
 """Selection keeps verification and strict-mode decisions tied to the full inventory."""
 
+from typing import NamedTuple
+
 import pytest
 
 from tests.acceptance.scenarios import requirement_selection
@@ -81,11 +83,27 @@ def test_strict_mode_succeeds_for_passing_selected_tests_but_fails_for_collect_o
     assert result.ret == expected_exit
 
 
+class VerificationCase(NamedTuple):
+    options: tuple[str, ...]
+    passed: int
+    unverified: int
+    coverage: float
+    verified: bool
+
+
 @pytest.mark.parametrize(
-    ("options", "passed", "unverified", "coverage", "verified"),
+    "case",
     [
-        pytest.param((), 2, 0, 100.0, True, id="execution"),
-        pytest.param(("--collect-only",), 0, 2, 0.0, False, id="discovery"),
+        pytest.param(
+            VerificationCase((), passed=2, unverified=0, coverage=100.0, verified=True),
+            id="execution",
+        ),
+        pytest.param(
+            VerificationCase(
+                ("--collect-only",), passed=0, unverified=2, coverage=0.0, verified=False
+            ),
+            id="discovery",
+        ),
     ],
 )
 @pytest.mark.parametrize(
@@ -98,26 +116,22 @@ def test_strict_mode_succeeds_for_passing_selected_tests_but_fails_for_collect_o
 def test_selected_tests_verify_requirements_when_they_pass_but_not_during_collect_only(
     user_project: UserProject,
     read_report: ReadReport,
-    options: tuple[str, ...],
-    passed: int,
-    unverified: int,
-    coverage: float,
-    verified: bool,
+    case: VerificationCase,
     selection: tuple[str, ...],
 ) -> None:
     project = user_project(["REQ-001", "REQ-002"], multiple_requirements)
 
     project.runpytest_subprocess(
-        *selection, "-k", "shared", "-m", "xspec", *options, "--xspec-json=report.json"
+        *selection, "-k", "shared", "-m", "xspec", *case.options, "--xspec-json=report.json"
     )
     report = read_report(project)
 
     assert report["summary"] == {
         "requirements": 2,
-        "passed": passed,
-        "unverified": unverified,
-        "coverage": coverage,
-        "verified": verified,
+        "passed": case.passed,
+        "unverified": case.unverified,
+        "coverage": case.coverage,
+        "verified": case.verified,
         "collection_errors": 0,
     }
 
@@ -177,11 +191,24 @@ def test_strict_mode_rejects_unverified_requirements_after_requirement_selection
 
 
 @pytest.mark.parametrize(
-    ("options", "passed", "unverified", "coverage"),
+    "case",
     [
-        pytest.param((), 1, 4, 20.0, id="execution"),
-        pytest.param(("--collect-only",), 0, 5, 0.0, id="discovery"),
-        pytest.param(("-k", "absent"), 0, 5, 0.0, id="no-matches"),
+        pytest.param(
+            VerificationCase((), passed=1, unverified=4, coverage=20.0, verified=False),
+            id="execution",
+        ),
+        pytest.param(
+            VerificationCase(
+                ("--collect-only",), passed=0, unverified=5, coverage=0.0, verified=False
+            ),
+            id="discovery",
+        ),
+        pytest.param(
+            VerificationCase(
+                ("-k", "absent"), passed=0, unverified=5, coverage=0.0, verified=False
+            ),
+            id="no-matches",
+        ),
     ],
 )
 @pytest.mark.parametrize(
@@ -191,10 +218,7 @@ def test_strict_mode_rejects_unverified_requirements_after_requirement_selection
 def test_requirement_selection_keeps_all_declared_requirements_in_coverage(
     user_project: UserProject,
     read_report: ReadReport,
-    options: tuple[str, ...],
-    passed: int,
-    unverified: int,
-    coverage: float,
+    case: VerificationCase,
     strict_options: tuple[str, ...],
 ) -> None:
     project = user_project(
@@ -204,16 +228,16 @@ def test_requirement_selection_keeps_all_declared_requirements_in_coverage(
     project.makefile(".ini", pytest="[pytest]\nmarkers = chosen: selected test\n")
 
     project.runpytest_subprocess(
-        "--xspec-select=REQ-001", *options, *strict_options, "--xspec-json=report.json"
+        "--xspec-select=REQ-001", *case.options, *strict_options, "--xspec-json=report.json"
     )
     report = read_report(project)
 
     assert report["summary"] == {
         "requirements": 5,
-        "passed": passed,
-        "unverified": unverified,
-        "coverage": coverage,
-        "verified": False,
+        "passed": case.passed,
+        "unverified": case.unverified,
+        "coverage": case.coverage,
+        "verified": case.verified,
         "collection_errors": 0,
     }
 
